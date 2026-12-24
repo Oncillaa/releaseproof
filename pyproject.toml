@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "releaseproof"
+version = "1.0.0"
+description = "Local SHA-256 release verification and bounded ZIP metadata checks"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+authors = [{name = "Oncilla"}]
+dependencies = []
+
+[project.scripts]
+releaseproof = "releaseproof.__main__:main"
+
+[tool.setuptools]
+packages = ["releaseproof"]
+include-package-data = false

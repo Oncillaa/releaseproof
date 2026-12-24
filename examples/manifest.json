@@ -1,0 +1,11 @@
+{
+  "algorithm": "sha256",
+  "artifacts": [
+    {
+      "path": "release.txt",
+      "sha256": "b8cbc1944fb4f41e4d40a8b06aad1ad5f4dd96a1f66ba1a6df8e6189122bcd9d",
+      "size": 72
+    }
+  ],
+  "schema": 1
+}
