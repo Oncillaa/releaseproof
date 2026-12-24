@@ -7,6 +7,7 @@ import stat
 import struct
 from bisect import bisect_left
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import BinaryIO
 
@@ -81,7 +82,7 @@ def _zip_rows(stream: BinaryIO, start: int, length: int, count: int):
             raise CheckError("ZIP entry count or directory size does not match the metadata")
         fields = CENTRAL.unpack(_exact(stream, CENTRAL.size))
         (
-            signature, _, _, flags, _, _, _, _, compressed, expanded,
+            signature, _, _, flags, method, _, _, _, compressed, expanded,
             name_len, extra_len, comment_len, disk, _, attributes, local_offset,
         ) = fields
         if signature != CENTRAL_MAGIC:
@@ -92,6 +93,8 @@ def _zip_rows(stream: BinaryIO, start: int, length: int, count: int):
             raise CheckError("truncated ZIP central directory entry")
         if disk or 0xFFFFFFFF in {compressed, expanded, local_offset}:
             raise CheckError("ZIP64 or split ZIP member metadata is not supported")
+        if name_len == 0:
+            raise CheckError("empty ZIP member name")
         if name_len > MAX_NAME:
             raise CheckError("ZIP member name exceeds the 4096-byte inspection limit")
         raw = _exact(stream, name_len)
@@ -100,7 +103,7 @@ def _zip_rows(stream: BinaryIO, start: int, length: int, count: int):
         except UnicodeDecodeError as error:
             raise CheckError("invalid UTF-8 in ZIP member name") from error
         stream.seek(extra_len + comment_len, os.SEEK_CUR)
-        yield name, flags, compressed, expanded, attributes, local_offset
+        yield name, flags, method, compressed, expanded, attributes, local_offset
 
     if remaining:
         raise CheckError("ZIP entry count or directory size does not match the metadata")
@@ -112,6 +115,8 @@ def inspect_zip(path: Path, limits: Limits = Limits()) -> dict:
     exact_names: set[str] = set()
     destination_names: dict[str, tuple[str, bool]] = {}
     ambiguous_prefixes: set[str] = set()
+    directory_rows: list[tuple[str, str, bool, str]] = []
+    local_offsets: set[int] = set()
     with regular_file(path) as stream:
         before = os.fstat(stream.fileno())
         eocd_offset, (_, disk, cd_disk, count_disk, count, length, start, _) = _end_record(
@@ -132,7 +137,7 @@ def inspect_zip(path: Path, limits: Limits = Limits()) -> dict:
                 "zip", findings, scanned=False, entries_declared=count,
                 expanded_bytes_declared=None,
             )
-        for name, flags, compressed, expanded, attrs, offset in _zip_rows(
+        for name, flags, method, compressed, expanded, attrs, offset in _zip_rows(
             stream, start, length, count
         ):
             total += expanded
@@ -159,6 +164,9 @@ def inspect_zip(path: Path, limits: Limits = Limits()) -> dict:
                 )
                 key = portable_key(cleaned)
                 if key:
+                    # An appended slash keeps portable path-prefix groups contiguous
+                    # after sorting, including explicit directory members.
+                    directory_rows.append((key + "/", cleaned, is_dir, name))
                     previous = destination_names.get(key)
                     if previous is not None and previous[0] != name:
                         findings.append(finding("fail", "portable_name_collision", name))
@@ -172,6 +180,11 @@ def inspect_zip(path: Path, limits: Limits = Limits()) -> dict:
                 findings.append(finding("warn", "compression_ratio_limit", name))
             if flags & 1:
                 findings.append(finding("warn", "encrypted_member", name))
+            if method == 0 and not flags & 1 and compressed != expanded:
+                findings.append(finding("fail", "stored_size_mismatch", name))
+            if offset in local_offsets:
+                findings.append(finding("fail", "duplicate_local_offset", name))
+            local_offsets.add(offset)
             if offset + LOCAL_HEADER_MIN + compressed > start:
                 findings.append(finding("fail", "invalid_member_extent", name))
         after = os.fstat(stream.fileno())
@@ -179,6 +192,24 @@ def inspect_zip(path: Path, limits: Limits = Limits()) -> dict:
             before.st_size, before.st_mtime_ns, before.st_ctime_ns
         ) != (after.st_size, after.st_mtime_ns, after.st_ctime_ns):
             raise CheckError("ZIP archive changed during inspection")
+    # All rows sharing a portable directory prefix are adjacent within a
+    # sorted group. Compare adjacent spellings only: avoids quadratic memory
+    # from materializing every ancestor prefix of long member names.
+    def directories(row):
+        normalized, cleaned, is_dir, _ = row
+        key_parts = normalized[:-1].split("/")
+        raw_parts = cleaned.split("/")
+        if not is_dir:
+            key_parts, raw_parts = key_parts[:-1], raw_parts[:-1]
+        return zip(key_parts, raw_parts)
+
+    for previous, current in pairwise(sorted(directory_rows)):
+        for (old_key, old_name), (new_key, new_name) in zip(directories(previous), directories(current)):
+            if old_key != new_key:
+                break
+            if old_name != new_name:
+                findings.append(finding("fail", "portable_directory_collision", current[3]))
+                break
     keys = sorted(destination_names)
     for key in keys:
         if not destination_names[key][1]:

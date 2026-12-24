@@ -203,6 +203,55 @@ class ZipTest(LocalTest):
             "file_directory_conflict",
         })
 
+    def test_portable_directory_collision_in_implicit_and_explicit_prefixes(self):
+        for names in (
+            ("dir/file1", "DIR/file2"),
+            ("parent/café/x", "parent/cafe\u0301/y"),
+            ("dir/", "DIR/child"),
+            ("parent/A/child", "parent/a/other"),
+        ):
+            with self.subTest(names=names):
+                self.make_zip(*((name, b"") for name in names))
+                result = inspect_zip(self.bundle)
+                self.assertEqual(result["risk"], "fail")
+                self.assertIn("portable_directory_collision", codes(result))
+        self.make_zip(("dir/", b""), ("dir/a", b""), ("dir/b", b""),
+                      ("dir-other/one", b""), ("dir-other/two", b""))
+        self.assertEqual(inspect_zip(self.bundle)["risk"], "pass")
+
+    def test_empty_central_filename_is_malformed(self):
+        data = bytearray(self.make_zip(("a", b"")).read_bytes())
+        central = struct.unpack_from("<I", data, len(data) - 22 + 16)[0]
+        # Shift the one filename byte into the extra-field length; preserve
+        # the central-directory extent, so the name check must catch it.
+        struct.pack_into("<HH", data, central + 28, 0, 1)
+        self.bundle.write_bytes(data)
+        with self.assertRaisesRegex(CheckError, "empty ZIP member name"):
+            inspect_zip(self.bundle)
+        self.assertEqual(self.cli("zip", self.bundle).returncode, 2)
+
+    def test_stored_unencrypted_mismatched_sizes_fail(self):
+        data = bytearray(self.make_zip(("a", b"xyz")).read_bytes())
+        central = struct.unpack_from("<I", data, len(data) - 22 + 16)[0]
+        struct.pack_into("<I", data, central + 24, 4)
+        self.bundle.write_bytes(data)
+        result = inspect_zip(self.bundle)
+        self.assertEqual(result["risk"], "fail")
+        self.assertIn("stored_size_mismatch", codes(result))
+        self.assertEqual(self.cli("zip", self.bundle).returncode, 1)
+
+    def test_duplicate_local_header_offset_is_malformed(self):
+        data = bytearray(self.make_zip(("a", b"x"), ("b", b"y")).read_bytes())
+        central = struct.unpack_from("<I", data, len(data) - 22 + 16)[0]
+        second = central + 46 + sum(struct.unpack_from("<HHH", data, central + 28))
+        first_offset = struct.unpack_from("<I", data, central + 42)[0]
+        struct.pack_into("<I", data, second + 42, first_offset)
+        self.bundle.write_bytes(data)
+        result = inspect_zip(self.bundle)
+        self.assertEqual(result["risk"], "fail")
+        self.assertIn("duplicate_local_offset", codes(result))
+        self.assertEqual(self.cli("zip", self.bundle).returncode, 1)
+
     def test_dot_segments_cause_portable_collisions(self):
         self.make_zip(("a.txt", b""), ("./a.txt", b""))
         self.assertEqual(codes(inspect_zip(self.bundle)), {"portable_name_collision", "noncanonical_path"})

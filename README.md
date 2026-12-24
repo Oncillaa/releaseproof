@@ -56,7 +56,7 @@ ZIP defaults: 10,000 entries, 256 MiB per declared expanded member, 1 GiB
 declared expanded total, and a ratio warning above 200:1. Customize with
 `--max-entries`, `--max-member-bytes`, `--max-total-bytes` and `--max-ratio`.
 The parser also caps central-directory metadata at 8 MiB and an individual
-member name at 4,096 bytes. An entry/central-directory limit reports
+member name at 4,096 bytes. Empty names, conflicting directory spellings (including implicit directories), duplicate declared local-header offsets, and inconsistent sizes for unencrypted stored members are rejected. An entry/central-directory limit reports
 `scanned: false`; an unsupported/malformed archive does not return a pass.
 
 ## What this does not prove
