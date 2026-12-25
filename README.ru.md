@@ -1,3 +1,5 @@
+![Oncilla Midnight • releaseproof](docs/header.svg)
+
 # ReleaseProof
 
 **Проверь, что именно уехало в релиз. Не распаковывай ZIP вслепую.**
@@ -7,6 +9,26 @@
 симлинки, объявленные размеры. Не требует аккаунта, сети и Python-библиотек.
 
 [English](README.md) · [Пример отчёта](examples/verify-report.md) · [MIT](LICENSE)
+
+## Визуальный отчёт
+
+![HTML-отчёт ReleaseProof по синтетическому ZIP, снятый в Chromium](docs/screenshot.png)
+
+Создай автономный отчёт: результаты и код завершения остаются такими же, как при выводе JSON.
+
+```sh
+python -m releaseproof manifest verify --root examples examples/manifest.json --format html > report.html
+```
+
+Открой `report.html` в браузере. Без JavaScript, запросов к сети и внешних ресурсов.
+Для воспроизведения скриншота (два предупреждения о коэффициенте сжатия, `--strict` намеренно возвращает код 1):
+
+```sh
+python examples/make_demo_zip.py demo.zip
+python -m releaseproof zip demo.zip --strict --format html > zip-report.html
+```
+
+В отчёте только относительные пути, итоги и замечания. Перед публикацией реального отчёта проверь его содержимое. HTML не меняет политику проверки.
 
 ## Быстрый старт
 

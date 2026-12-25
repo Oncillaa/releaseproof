@@ -9,6 +9,7 @@ from pathlib import Path
 from . import __version__
 from .core import CheckError, json_text, markdown_text
 from .manifest import create_manifest, verify_manifest
+from .html_report import html_text
 from .zipcheck import Limits, inspect_zip
 
 
@@ -23,7 +24,7 @@ def _positive(value: str) -> int:
 
 
 def _report_options(command: argparse.ArgumentParser):
-    command.add_argument("--format", choices=("json", "markdown"), default="json")
+    command.add_argument("--format", choices=("json", "markdown", "html"), default="json")
     command.add_argument("--strict", action="store_true", help="exit 1 for warnings as well as failures")
 
 
@@ -71,8 +72,12 @@ def main(argv: list[str] | None = None) -> int:
         message = str(error).encode("unicode_escape").decode("ascii")
         print(f"releaseproof: {message}", file=sys.stderr)
         return 2
-    sys.stdout.write(markdown_text(result) if options.format == "markdown" else json_text(result))
-    return int(result["risk"] == "fail" or (options.strict and result["risk"] == "warn"))
+    exit_code = int(result["risk"] == "fail" or (options.strict and result["risk"] == "warn"))
+    if options.format == "html":
+        sys.stdout.write(html_text(result, exit_code))
+    else:
+        sys.stdout.write(markdown_text(result) if options.format == "markdown" else json_text(result))
+    return exit_code
 
 
 if __name__ == "__main__":

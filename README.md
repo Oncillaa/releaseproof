@@ -1,3 +1,5 @@
+![Oncilla Midnight • releaseproof](docs/header.svg)
+
 # ReleaseProof
 
 **Know what shipped. Check the ZIP before anyone opens it.**
@@ -16,6 +18,26 @@ and **Does this ZIP declare suspicious paths, entry types, or sizes?**
 
 Use it as a final check for downloads, CI artifacts or AI-assisted builds. No network,
 credentials, external services or runtime packages.
+
+## Visual report
+
+![ReleaseProof HTML report from a synthetic ZIP inspected in Chromium](docs/screenshot.png)
+
+Create and open a standalone HTML report, with the same findings and exit status as JSON:
+
+```sh
+python -m releaseproof manifest verify --root examples examples/manifest.json --format html > report.html
+```
+
+Open `report.html` in a browser. No JavaScript, network requests or external assets.
+To reproduce the screenshot (a synthetic ZIP with two ratio warnings; `--strict` intentionally exits 1):
+
+```sh
+python examples/make_demo_zip.py demo.zip
+python -m releaseproof zip demo.zip --strict --format html > zip-report.html
+```
+
+Only relative input paths, the check summary and findings are included; do not share real reports without reviewing paths. HTML does not alter the verification policy.
 
 ## Start here
 
