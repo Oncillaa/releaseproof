@@ -1,4 +1,4 @@
-![Oncilla Midnight • releaseproof](docs/header.svg)
+![ReleaseProof — Oncilla Digital Archive, illustrative cover](docs/brand/cover.jpg)
 
 **[Interactive sample report](https://oncillaa.github.io/releaseproof/index.html)** · **[Download release v1.0.0](https://github.com/Oncillaa/releaseproof/releases/tag/v1.0.0)** · [CI tests](https://github.com/Oncillaa/releaseproof/actions/workflows/test.yml)
 
