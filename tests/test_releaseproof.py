@@ -51,7 +51,17 @@ class LocalTest(unittest.TestCase):
             with zipfile.ZipFile(self.bundle, "w", compression=compression) as archive:
                 archive.comment = comment
                 for name, data in rows:
-                    archive.writestr(name, data)
+                    if isinstance(name, str) and "\\" in name:
+                        # ZipInfo's constructor normalizes platform path separators.
+                        # Assign the test's raw archive name after construction so
+                        # this deliberately unusual central-directory name exists
+                        # on Windows as well as on POSIX. No member is extracted.
+                        info = zipfile.ZipInfo(name.replace("\\", "/"))
+                        info.filename = info.orig_filename = name
+                        info.compress_type = compression
+                        archive.writestr(info, data)
+                    else:
+                        archive.writestr(name, data)
         return self.bundle
 
     def cli(self, *args):
@@ -310,6 +320,15 @@ class ZipTest(LocalTest):
         self.assertEqual(sum(line.startswith("```") for line in output.splitlines()), 2)
         self.assertNotIn("\x1b", output)
         self.assertIn("\\n", output)
+
+    def test_backslash_fixture_survives_windows_name_normalization(self):
+        # Exercise ZipInfo's separator normalization even on a POSIX host.
+        with patch("zipfile.os.sep", "\\"):
+            data = self.make_zip(("folder\\file", b"")).read_bytes()
+        central = struct.unpack_from("<I", data, len(data) - 22 + 16)[0]
+        name_len = struct.unpack_from("<H", data, central + 28)[0]
+        self.assertEqual(data[central + 46:central + 46 + name_len], b"folder\\file")
+        self.assertEqual(codes(inspect_zip(self.bundle)), {"backslash_path"})
 
     def test_strict_warnings_are_an_optional_gate(self):
         self.make_zip(("folder\\file", b""))
