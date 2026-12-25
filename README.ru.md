@@ -1,5 +1,7 @@
 ![Oncilla Midnight • releaseproof](docs/header.svg)
 
+**[Интерактивный демонстрационный отчёт](https://oncillaa.github.io/releaseproof/index.html)** · **[Скачать релиз v1.0.0](https://github.com/Oncillaa/releaseproof/releases/tag/v1.0.0)** · [Автоматические тесты](https://github.com/Oncillaa/releaseproof/actions/workflows/test.yml)
+
 # ReleaseProof
 
 **Проверь, что именно уехало в релиз. Не распаковывай ZIP вслепую.**

@@ -1,5 +1,7 @@
 ![Oncilla Midnight • releaseproof](docs/header.svg)
 
+**[Interactive sample report](https://oncillaa.github.io/releaseproof/index.html)** · **[Download release v1.0.0](https://github.com/Oncillaa/releaseproof/releases/tag/v1.0.0)** · [CI tests](https://github.com/Oncillaa/releaseproof/actions/workflows/test.yml)
+
 # ReleaseProof
 
 **Know what shipped. Check the ZIP before anyone opens it.**
